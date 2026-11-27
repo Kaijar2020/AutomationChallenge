@@ -1,0 +1,22 @@
+{
+  "name": "automationchallenge",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {},
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Kaijar2020/AutomationChallenge.git"
+  },
+  "keywords": [],
+  "author": "Kizar Akib Ayon",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/Kaijar2020/AutomationChallenge/issues"
+  },
+  "homepage": "https://github.com/Kaijar2020/AutomationChallenge#readme",
+  "description": "",
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^26.6.11"
+  }
+}
