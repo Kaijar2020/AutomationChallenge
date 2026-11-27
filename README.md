@@ -25,7 +25,6 @@ Test data (base URL, test account, expected messages and seeded products) lives 
 ```bash
 git clone https://github.com/Kaijar2020/AutomationChallenge.git
 cd AutomationChallenge
-npm ci
 npx playwright install chromium
 ```
 
