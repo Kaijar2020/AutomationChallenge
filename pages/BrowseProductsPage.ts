@@ -1,8 +1,9 @@
-import {Page, Locator} from "@playwright/test";
+import {expect, Page, Locator} from "@playwright/test";
+import {BasePage} from "./BasePage";
+import {LoginPage} from "./LoginPage";
 
-export class BrowseProductsPage {
+export class BrowseProductsPage extends BasePage {
 
-    private page:Page;
     private searchHeading:Locator;
     private titleInput:Locator;
     private categoryDropdown:Locator;
@@ -23,7 +24,7 @@ export class BrowseProductsPage {
     private toast:Locator;
 
     constructor(page:Page){
-        this.page = page;
+        super(page);
         this.searchHeading = page.getByRole('heading', {name: 'SEARCH'});
         this.titleInput = page.locator('input[name="title"]');
         this.categoryDropdown = page.locator('[name="category"][role="listbox"]');
@@ -42,6 +43,21 @@ export class BrowseProductsPage {
         this.noProductsMessage = page.getByText('No products to display');
         this.loadMoreButton = page.getByRole('button', {name: 'Load More'});
         this.toast = page.locator('.Toastify__toast');
+    }
+
+    static async openLoggedIn(
+        page: Page,
+        baseUrl: string,
+        email: string,
+        password: string,
+        protectedPattern: RegExp
+    ): Promise<BrowseProductsPage> {
+        const loginPage = new LoginPage(page);
+        await loginPage.loginAs(baseUrl, email, password, protectedPattern);
+        const browsePage = new BrowseProductsPage(page);
+        await browsePage.open();
+        await expect(browsePage.getSearchHeading()).toBeVisible();
+        return browsePage;
     }
 
     getSearchHeading(): Locator {
@@ -129,12 +145,18 @@ export class BrowseProductsPage {
     }
 
     async getViewCount(title: string): Promise<number> {
-        const cardText = await this.getProductCardByExactTitle(title).first().innerText();
-        const match = cardText.match(/([\d,]+)\s+views?/i);
-        if (!match) {
-            throw new Error(`View count not found for ${title}`);
+        return BasePage.parseViews(await this.getProductCardByExactTitle(title).first().innerText());
+    }
+
+    async getViewsFromCard(card: Locator): Promise<number> {
+        return BasePage.parseViews(await card.innerText());
+    }
+
+    async expectOnlyTitles(expectedTitles: string[]) {
+        await expect(this.productCards).toHaveCount(expectedTitles.length);
+        for (const title of expectedTitles) {
+            await expect(this.getProductCardByExactTitle(title)).toBeVisible();
         }
-        return Number(match[1].replace(/,/g, ''));
     }
 
     async selectCategory(category: string) {

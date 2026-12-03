@@ -1,8 +1,10 @@
-import {Page, Locator} from "@playwright/test";
+import {expect, Page, Locator} from "@playwright/test";
+import {BasePage} from "./BasePage";
+import {BrowseProductsPage} from "./BrowseProductsPage";
+import {LoginPage} from "./LoginPage";
 
-export class BuyRentPage {
+export class BuyRentPage extends BasePage {
 
-    private page:Page;
     private productDetailsHeading:Locator;
     private detailStatus:Locator;
     private rentHistory:Locator;
@@ -19,7 +21,7 @@ export class BuyRentPage {
     private toast:Locator;
 
     constructor(page:Page){
-        this.page = page;
+        super(page);
         this.productDetailsHeading = page.getByRole('heading', {name: 'PRODUCT DETAILS'});
         this.detailStatus = page.getByText(/^Status:/);
         this.rentHistory = page.getByText(/^Rent history:/);
@@ -34,6 +36,45 @@ export class BuyRentPage {
         this.endDateInput = this.modal.locator('input[name="end_date"]');
         this.historyLink = page.getByText('Bought/Sold/Borrowed/Lent List', {exact: true});
         this.toast = page.locator('.Toastify__toast');
+    }
+
+    static dateFromToday(daysFromToday: number): string {
+        const date = new Date();
+        date.setDate(date.getDate() + daysFromToday);
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+    }
+
+    static async openLoggedIn(
+        page: Page,
+        baseUrl: string,
+        email: string,
+        password: string,
+        protectedPattern: RegExp
+    ): Promise<BuyRentPage> {
+        const loginPage = new LoginPage(page);
+        await loginPage.loginAs(baseUrl, email, password, protectedPattern);
+        return new BuyRentPage(page);
+    }
+
+    static async openFromBrowse(
+        page: Page,
+        baseUrl: string,
+        email: string,
+        password: string,
+        protectedPattern: RegExp,
+        title: string
+    ): Promise<{browsePage: BrowseProductsPage; buyRentPage: BuyRentPage}> {
+        const loginPage = new LoginPage(page);
+        await loginPage.loginAs(baseUrl, email, password, protectedPattern);
+        const browsePage = new BrowseProductsPage(page);
+        const buyRentPage = new BuyRentPage(page);
+        await browsePage.open();
+        await browsePage.openProduct(title);
+        await expect(buyRentPage.getProductDetailsHeading()).toBeVisible();
+        return {browsePage, buyRentPage};
     }
 
     getProductDetailsHeading(): Locator {

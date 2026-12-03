@@ -1,4 +1,6 @@
-import {Page, Locator} from "@playwright/test";
+import {expect, Page, Locator} from "@playwright/test";
+import {BasePage} from "./BasePage";
+import {LoginPage} from "./LoginPage";
 
 export interface ProductFormData {
     title: string;
@@ -9,9 +11,8 @@ export interface ProductFormData {
     rentDuration: string;
 }
 
-export class ProductPage {
+export class ProductPage extends BasePage {
 
-    private page:Page;
     private searchHeading:Locator;
     private titleInput:Locator;
     private categoryDropdown:Locator;
@@ -47,7 +48,7 @@ export class ProductPage {
 
 
     constructor(page:Page){
-        this.page = page;
+        super(page);
         this.searchHeading = page.getByRole('heading', {name: 'SEARCH'});
         this.titleInput = page.locator('input[name="title"]');
         this.categoryDropdown = page.locator('[name="category"][role="listbox"]');
@@ -80,6 +81,26 @@ export class ProductPage {
         this.detailCategories = page.getByText(/^Categories:/);
         this.detailPrice = page.getByText(/^Purchase Price:/);
         this.detailDescription = page.locator('.sc-AjmGg');
+    }
+
+    static async openLoggedIn(
+        page: Page,
+        baseUrl: string,
+        email: string,
+        password: string,
+        protectedPattern: RegExp
+    ): Promise<ProductPage> {
+        const loginPage = new LoginPage(page);
+        await loginPage.loginAs(baseUrl, email, password, protectedPattern);
+        return new ProductPage(page);
+    }
+
+    static productWith(validProduct: ProductFormData, overrides: Partial<ProductFormData> = {}): ProductFormData {
+        return {...validProduct, ...overrides};
+    }
+
+    static repeatText(data: {value: string; repeat: number}): string {
+        return data.value.repeat(data.repeat);
     }
 
     getSearchHeading(): Locator {
@@ -224,6 +245,10 @@ export class ProductPage {
 
     getDetailViews(): Locator {
         return this.detailViews;
+    }
+
+    async getDetailViewCount(): Promise<number> {
+        return BasePage.parseViews(await this.detailViews.innerText());
     }
 
     getDetailCategories(): Locator {
@@ -387,6 +412,59 @@ export class ProductPage {
     async deleteProduct(title: string) {
         await this.openDeleteConfirmation(title);
         await this.confirmDelete();
+    }
+
+    async patchUserProducts(updates: {id: number; data: Record<string, unknown>}[], baseUrl: string, protectedPattern: RegExp) {
+        await this.page.evaluate((changes) => {
+            const key = 'persist:root';
+            const root = JSON.parse(sessionStorage.getItem(key) || '{}');
+            const products = JSON.parse(root.userProducts || '[]');
+            for (const change of changes) {
+                const product = products.find((item: {id: number}) => item.id === change.id);
+                if (!product) {
+                    throw new Error(`Product ${change.id} not found`);
+                }
+                Object.assign(product, change.data);
+            }
+            root.userProducts = JSON.stringify(products);
+            sessionStorage.setItem(key, JSON.stringify(root));
+        }, updates);
+        await this.page.goto(baseUrl);
+        await this.navigateWithinApp('/my-products');
+        await expect(this.page).toHaveURL(protectedPattern);
+    }
+
+    async expectProductCard(title: string, expectedText: string[]) {
+        const card = this.getProductCard(title).first();
+        await expect(card).toBeVisible();
+        for (const text of expectedText) {
+            await expect(card).toContainText(text);
+        }
+    }
+
+    async expectProductDetails(product: ProductFormData) {
+        await expect(this.getDetailTitle()).toHaveText(product.title);
+        await expect(this.getDetailCategories()).toContainText(product.categories.join(', '));
+        await expect(this.getDetailPrice()).toContainText(`Purchase Price: $${product.purchasePrice}`);
+        await expect(this.getDetailPrice()).toContainText(`Rent Price: $${product.rentPrice} ${product.rentDuration.toLowerCase()}`);
+        await expect(this.getDetailDescription()).toHaveText(product.description);
+    }
+
+    async expectStillOnForm(addProductPattern: RegExp) {
+        await expect(this.page).toHaveURL(addProductPattern);
+        await expect(this.getAddProductHeading()).toBeVisible();
+        await expect(this.getToast()).toHaveCount(0);
+    }
+
+    async expectStillOnEdit(editProductPattern: RegExp) {
+        await expect(this.page).toHaveURL(editProductPattern);
+        await expect(this.getEditProductHeading()).toBeVisible();
+    }
+
+    async expectSaved(protectedPattern: RegExp, productAddedMessage: string, title: string) {
+        await expect(this.page).toHaveURL(protectedPattern);
+        await expect(this.getToast()).toHaveText(productAddedMessage);
+        await expect(this.getProductCard(title).first()).toBeVisible();
     }
 
 }
