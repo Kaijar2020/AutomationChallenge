@@ -73,7 +73,7 @@ test('BRS-04 view count does not rise on scroll, hover, filter, search or edit p
   await browsePage.clearFilters();
   await browsePage.searchByTitle(browseSearchTitle);
   await browsePage.clearFilters();
-  await productPage.navigateWithinApp(`/edit-product/${detailProduct.id}`);
+  await productPage.navigateWithinApp(detailProduct.editUrlPath);
   await expect(productPage.getEditProductHeading()).toBeVisible();
   await browsePage.open();
 
@@ -96,10 +96,10 @@ test('BRS-05 view count on refresh after refreshing the details page', async ({ 
 
 test('BRS-06 search by known title, part of a title and different letter case', async ({ page }) => {
   const browsePage = await BrowseProductsPage.openLoggedIn(page, baseUrl, validEmail, validPassword, protectedPattern);
-  const {knownTitle, partialTitle, differentCase} = browseSearchCases;
+  const {knownTitle, partialTitle, partialTitleExpectedTitles, differentCase} = browseSearchCases;
 
   for (const keyword of [knownTitle, partialTitle, differentCase]) {
-    const expectedTitles = keyword === partialTitle ? ['Ikea couch'] : [knownTitle];
+    const expectedTitles = keyword === partialTitle ? partialTitleExpectedTitles : [knownTitle];
     await browsePage.searchByTitle(keyword);
     await expect.soft(browsePage.getProductCards(), keyword).toHaveCount(expectedTitles.length);
     for (const title of expectedTitles) {

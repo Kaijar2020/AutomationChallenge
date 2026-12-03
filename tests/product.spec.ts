@@ -8,6 +8,7 @@ const {
   browseAfterClearCount,
   browseBuyRange,
   browseCategoryFilter,
+  browseCategoryFilterExpectedTitle,
   browseExpectedCount,
   browseRentRange,
   browseSearchTitle,
@@ -31,10 +32,12 @@ const {
   nonNumericPrices,
   productAddedMessage,
   productCardOccurrencesPerProduct,
+  productTestTitles,
   rentedHistory,
   requiredProductFields,
   scriptMarker,
   seedUserProducts,
+  soldProductState,
   specialProductText,
   updatedProduct,
   updatedSecondProductTitle,
@@ -54,15 +57,15 @@ const updatedSecondProduct: ProductFormData = {...secondSeedProduct, title: upda
 
 test('TC-PRD-01 create a product with valid data', async ({ page }) => {
   const productPage = await ProductPage.openLoggedIn(page, baseUrl, validEmail, validPassword, protectedPattern);
-  const product = ProductPage.productWith(validProduct, { title: 'Valid Product QA' });
+  const product = ProductPage.productWith(validProduct, { title: productTestTitles.valid });
 
   await productPage.createProduct(product);
 
   await productPage.expectSaved(protectedPattern, productAddedMessage, product.title);
   await productPage.expectProductCard(product.title, [
-    'Categories: Electronics',
-    'Price: $100',
-    'Rent: $10 daily',
+    `Categories: ${validProduct.categories.join(', ')}`,
+    `Price: $${validProduct.purchasePrice}`,
+    `Rent: $${validProduct.rentPrice} ${validProduct.rentDuration.toLowerCase()}`,
     product.description,
   ]);
 });
@@ -70,7 +73,7 @@ test('TC-PRD-01 create a product with valid data', async ({ page }) => {
 for (const category of categories) {
   test(`TC-PRD-02 create a product in category: ${category}`, async ({ page }) => {
     const productPage = await ProductPage.openLoggedIn(page, baseUrl, validEmail, validPassword, protectedPattern);
-    const product = ProductPage.productWith(validProduct, { title: `Category Product ${category}`, categories: [category] });
+    const product = ProductPage.productWith(validProduct, { title: `${productTestTitles.categoryPrefix} ${category}`, categories: [category] });
 
     await productPage.createProduct(product);
 
@@ -81,7 +84,7 @@ for (const category of categories) {
 
 test('TC-PRD-03 save multiple selected categories', async ({ page }) => {
   const productPage = await ProductPage.openLoggedIn(page, baseUrl, validEmail, validPassword, protectedPattern);
-  const product = ProductPage.productWith(validProduct, { title: 'Multi Category Product', categories: multiSelectCategories });
+  const product = ProductPage.productWith(validProduct, { title: productTestTitles.multiCategory, categories: multiSelectCategories });
 
   await productPage.createProduct(product);
 
@@ -104,7 +107,7 @@ test('TC-PRD-04 empty form shows a required message on every field', async ({ pa
 for (const field of requiredProductFields) {
   test(`TC-PRD-04 omitting ${field} is rejected`, async ({ page }) => {
     const productPage = await ProductPage.openLoggedIn(page, baseUrl, validEmail, validPassword, protectedPattern);
-    let overrides: Partial<ProductFormData> = { title: `Omit ${field} Product` };
+    let overrides: Partial<ProductFormData> = { title: `${productTestTitles.omittedFieldPrefix} ${field} ${productTestTitles.omittedFieldSuffix}` };
 
     if (field === 'categories') overrides.categories = [];
     if (field === 'description') overrides.description = '';
@@ -123,7 +126,7 @@ for (const field of requiredProductFields) {
 for (const price of invalidPurchasePrices) {
   test(`TC-PRD-05 purchase price ${price} is rejected`, async ({ page }) => {
     const productPage = await ProductPage.openLoggedIn(page, baseUrl, validEmail, validPassword, protectedPattern);
-    const product = ProductPage.productWith(validProduct, { title: `Invalid Price ${price}`, purchasePrice: price });
+    const product = ProductPage.productWith(validProduct, { title: `${productTestTitles.invalidPricePrefix} ${price}`, purchasePrice: price });
 
     await productPage.createProduct(product);
 
@@ -135,7 +138,7 @@ for (const price of invalidPurchasePrices) {
 for (const price of validPurchasePrices) {
   test(`TC-PRD-05 purchase price ${price} is accepted`, async ({ page }) => {
     const productPage = await ProductPage.openLoggedIn(page, baseUrl, validEmail, validPassword, protectedPattern);
-    const product = ProductPage.productWith(validProduct, { title: `Valid Price ${price}`, purchasePrice: price });
+    const product = ProductPage.productWith(validProduct, { title: `${productTestTitles.validPricePrefix} ${price}`, purchasePrice: price });
 
     await productPage.createProduct(product);
 
@@ -147,7 +150,7 @@ for (const price of validPurchasePrices) {
 for (const price of nonNumericPrices) {
   test(`TC-PRD-06 non-numeric price ${price} is rejected`, async ({ page }) => {
     const productPage = await ProductPage.openLoggedIn(page, baseUrl, validEmail, validPassword, protectedPattern);
-    const product = ProductPage.productWith(validProduct, { title: `Non Numeric ${price}`, purchasePrice: price });
+    const product = ProductPage.productWith(validProduct, { title: `${productTestTitles.nonNumericPricePrefix} ${price}`, purchasePrice: price });
 
     await productPage.createProduct(product);
 
@@ -158,7 +161,7 @@ for (const price of nonNumericPrices) {
 
 test('TC-PRD-07 rent price without period is rejected', async ({ page }) => {
   const productPage = await ProductPage.openLoggedIn(page, baseUrl, validEmail, validPassword, protectedPattern);
-  const product = ProductPage.productWith(validProduct, { title: 'Rent Price No Period', rentDuration: '' });
+  const product = ProductPage.productWith(validProduct, { title: productTestTitles.rentPriceWithoutPeriod, rentDuration: '' });
 
   await productPage.createProduct(product);
 
@@ -168,7 +171,7 @@ test('TC-PRD-07 rent price without period is rejected', async ({ page }) => {
 
 test('TC-PRD-07 period without rent price is rejected', async ({ page }) => {
   const productPage = await ProductPage.openLoggedIn(page, baseUrl, validEmail, validPassword, protectedPattern);
-  const product = ProductPage.productWith(validProduct, { title: 'Period No Rent Price', rentPrice: '' });
+  const product = ProductPage.productWith(validProduct, { title: productTestTitles.periodWithoutRentPrice, rentPrice: '' });
 
   await productPage.createProduct(product);
 
@@ -178,7 +181,7 @@ test('TC-PRD-07 period without rent price is rejected', async ({ page }) => {
 
 test('TC-PRD-07 negative rent price is rejected', async ({ page }) => {
   const productPage = await ProductPage.openLoggedIn(page, baseUrl, validEmail, validPassword, protectedPattern);
-  const product = ProductPage.productWith(validProduct, { title: 'Negative Rent Price', rentPrice: negativeRentPrice });
+  const product = ProductPage.productWith(validProduct, { title: productTestTitles.negativeRentPrice, rentPrice: negativeRentPrice });
 
   await productPage.createProduct(product);
 
@@ -405,10 +408,10 @@ test('TC-PRD-21 cancelling an edit leaves the saved values unchanged', async ({ 
   const productPage = await ProductPage.openLoggedIn(page, baseUrl, validEmail, validPassword, protectedPattern);
 
   await productPage.openEditProduct(firstSeedProduct.title);
-  await productPage.getProductTitleInput().fill('Cancelled Edit Title');
+  await productPage.getProductTitleInput().fill(productTestTitles.cancelledEdit);
   await page.getByText('My Products', { exact: true }).click();
 
-  await expect(productPage.getProductCard('Cancelled Edit Title')).toHaveCount(0);
+  await expect(productPage.getProductCard(productTestTitles.cancelledEdit)).toHaveCount(0);
   await productPage.expectProductCard(firstSeedProduct.title, [
     firstSeedProduct.title,
     `Categories: ${firstSeedProduct.categories.join(', ')}`,
@@ -468,7 +471,7 @@ test('TC-PRD-25 deleted product old URL shows not found', async ({ page }) => {
   const productPage = await ProductPage.openLoggedIn(page, baseUrl, validEmail, validPassword, protectedPattern);
 
   await productPage.deleteProduct(firstSeedProduct.title);
-  await productPage.navigateWithinApp(`/product-details/${firstSeedProduct.id}`);
+  await productPage.navigateWithinApp(firstSeedProduct.detailUrlPath);
 
   await expect(page).toHaveURL(protectedPattern);
   await expect(productPage.getToast()).toContainText(detailProduct.notFoundMessage);
@@ -478,7 +481,7 @@ test('TC-PRD-25 deleted product old URL shows not found', async ({ page }) => {
 test('TC-PRD-26 deleting a sold product is blocked', async ({ page }) => {
   const productPage = await ProductPage.openLoggedIn(page, baseUrl, validEmail, validPassword, protectedPattern);
 
-  await productPage.patchUserProducts([{id: firstSeedProduct.id, data: {is_purchased: true}}], baseUrl, protectedPattern);
+  await productPage.patchUserProducts([{id: firstSeedProduct.id, data: soldProductState}], baseUrl, protectedPattern);
   await productPage.deleteProduct(firstSeedProduct.title);
 
   await expect.soft(productPage.getProductCardByExactTitle(firstSeedProduct.title)).toHaveCount(productCardOccurrencesPerProduct);
@@ -517,7 +520,7 @@ test('TC-PRD-30 category filter shows only matching products', async ({ page }) 
   await browsePage.filterByCategory(browseCategoryFilter);
 
   await expect(browsePage.getProductCards()).toHaveCount(1);
-  await expect(browsePage.getProductCardByExactTitle('Ikea couch')).toBeVisible();
+  await expect(browsePage.getProductCardByExactTitle(browseCategoryFilterExpectedTitle)).toBeVisible();
 });
 
 test('TC-PRD-31 buy price filter shows only products in range', async ({ page }) => {

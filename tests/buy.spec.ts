@@ -98,7 +98,7 @@ test('TC-BUY-04 cancelling buy confirmation keeps the product available', async 
 test('TC-BUY-05 own product details has no Buy button', async ({ page }) => {
   const buyRentPage = await BuyRentPage.openLoggedIn(page, baseUrl, validEmail, validPassword, protectedPattern);
 
-  await buyRentPage.navigateWithinApp(`/product-details/${seedUserProducts[0].id}`);
+  await buyRentPage.navigateWithinApp(seedUserProducts[0].detailUrlPath);
 
   await expect(buyRentPage.getProductDetailsHeading()).toBeVisible();
   await expect(buyRentPage.getBuyButton()).toHaveCount(0);
